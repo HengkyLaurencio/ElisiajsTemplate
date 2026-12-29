@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
-import { db } from '@common/db';
-import { session } from '@common/db/schema';
+import { db } from '@common/db/main';
+import { session } from '@common/db/main/schema';
 import { eq } from 'drizzle-orm';
 import { createApp } from '../src/app';
 import { PASSWORD } from './helpers';

@@ -1,4 +1,5 @@
 import { logger } from '@common/lib/logger';
+import { requestId } from '@common/plugins/request-logger';
 import { Elysia, t, type ValidationError } from 'elysia';
 
 /** Every error uses this shape. Better Auth already answers with the same `code` and `message`. */
@@ -20,7 +21,7 @@ function fieldName(path: string, error: Pick<ValidationError, 'type' | 'validato
 
 export const errorHandler = new Elysia({ name: 'error-handler' }).onError(
   { as: 'global' },
-  ({ code, error, status }) => {
+  ({ code, error, request, status }) => {
     // Thrown by a service with status(...): already in the final shape.
     if (typeof code === 'number') return;
 
@@ -47,9 +48,12 @@ export const errorHandler = new Elysia({ name: 'error-handler' }).onError(
 
     // A response that breaks its own schema carries the whole payload, so log only its fields.
     if (code === 'VALIDATION') {
-      logger.error({ fields: error.all.map((issue) => issue.path) }, 'Response validation failed');
+      logger.error(
+        { requestId: requestId(request), fields: error.all.map((issue) => issue.path) },
+        'Response validation failed',
+      );
     } else {
-      logger.error({ err: error }, 'Unhandled error');
+      logger.error({ requestId: requestId(request), err: error }, 'Unhandled error');
     }
     return status(500, { code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
   },

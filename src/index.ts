@@ -1,9 +1,11 @@
 import { env } from '@common/config/env';
-import { client } from '@common/db';
+import { closeDatabases } from '@common/db';
 import { logger } from '@common/lib/logger';
+import { startDraining } from '@modules/health';
 import { createApp } from './app';
 
-const SHUTDOWN_TIMEOUT_MS = 8_000;
+// Added to SHUTDOWN_DELAY_MS. Docker kills the process 10 seconds after SIGTERM by default.
+const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 const app = createApp().listen(env.PORT);
 logger.info({ port: app.server?.port }, 'Server started');
@@ -18,11 +20,14 @@ async function shutdown(signal: string) {
   setTimeout(() => {
     logger.error('Shutdown timed out, forcing exit');
     process.exit(1);
-  }, SHUTDOWN_TIMEOUT_MS);
+  }, env.SHUTDOWN_DELAY_MS + SHUTDOWN_TIMEOUT_MS);
+
+  startDraining();
+  await Bun.sleep(env.SHUTDOWN_DELAY_MS);
 
   // Stops accepting connections and waits for the requests in flight.
   await app.server?.stop();
-  await client.end();
+  await closeDatabases();
   logger.info('Shutdown complete');
   process.exit(0);
 }

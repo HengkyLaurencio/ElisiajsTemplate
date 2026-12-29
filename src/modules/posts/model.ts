@@ -1,4 +1,4 @@
-import { posts } from '@common/db/schema';
+import { posts } from '@common/db/main/schema';
 import { createInsertSchema, createSelectSchema } from 'drizzle-typebox';
 import { t, type UnwrapSchema } from 'elysia';
 

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, test } from 'bun:test';
-import { db } from '@common/db';
-import { posts } from '@common/db/schema';
+import { db } from '@common/db/main';
+import { posts } from '@common/db/main/schema';
 import { request, signUp } from './helpers';
 
 type Post = { id: string; title: string; content: string; authorId: string; createdAt: string };

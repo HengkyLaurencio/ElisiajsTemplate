@@ -14,6 +14,9 @@ const schema = Type.Object({
     { default: 'info' },
   ),
   DATABASE_URL: Type.String({ pattern: '^postgres(ql)?://' }),
+  DATABASE_POOL_MAX: Type.Integer({ minimum: 1, default: 10 }),
+  CATALOG_DATABASE_URL: Type.String({ pattern: '^mysql://' }),
+  CATALOG_DATABASE_POOL_MAX: Type.Integer({ minimum: 1, default: 10 }),
   BETTER_AUTH_SECRET: Type.String({ minLength: 32 }),
   BETTER_AUTH_URL: Type.String({ pattern: '^https?://', default: 'http://localhost:3000' }),
   // Exact origins only: a trailing slash or a wildcard would silently break CORS with credentials.
@@ -24,6 +27,8 @@ const schema = Type.Object({
   REQUIRE_EMAIL_VERIFICATION: Type.Boolean({ default: false }),
   TRUST_PROXY: Type.Boolean({ default: false }),
   ENABLE_DOCS: Type.Boolean(),
+  // Time for the load balancer to notice that /health answers 503.
+  SHUTDOWN_DELAY_MS: Type.Integer({ minimum: 0 }),
   MAX_BODY_BYTES: Type.Integer({ minimum: 1, default: 1_048_576 }),
   RESEND_API_KEY: Type.Optional(Type.String()),
   EMAIL_FROM: Type.String({ default: 'App <onboarding@resend.dev>' }),
@@ -40,6 +45,7 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
     input.CORS_ORIGIN = input.CORS_ORIGIN.split(',').map((origin) => origin.trim());
   }
   input.ENABLE_DOCS ??= input.NODE_ENV !== 'production';
+  input.SHUTDOWN_DELAY_MS ??= input.NODE_ENV === 'production' ? 3_000 : 0;
 
   const value = Value.Convert(schema, Value.Default(schema, Value.Clean(schema, input)));
   if (Value.Check(schema, value)) return value;

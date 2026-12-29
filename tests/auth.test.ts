@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { db } from '@common/db';
-import { verification } from '@common/db/schema';
+import { db } from '@common/db/main';
+import { verification } from '@common/db/main/schema';
 import { eq } from 'drizzle-orm';
 import { cookieOf, ORIGIN, PASSWORD, request, signUp } from './helpers';
 

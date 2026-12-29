@@ -2,11 +2,15 @@ import { env } from '@common/config/env';
 import pino from 'pino';
 import pretty from 'pino-pretty';
 
-/** Removes Drizzle query parameters (session tokens, emails) and any email address. */
+/** Removes Drizzle query parameters, the values MySQL quotes in its errors, and email addresses. */
 export function redact(text: string): string {
-  return text
-    .replace(/params: [\s\S]*/g, 'params: [REDACTED]')
-    .replace(/[^\s"'<>()=:,]+@[^\s"'<>()=:,]+/g, '[REDACTED_EMAIL]');
+  return (
+    text
+      .replace(/params: [\s\S]*/g, 'params: [REDACTED]')
+      // Greedy, so a quote inside the value cannot end the redaction early.
+      .replace(/(entry|value:?|near) '[\s\S]*'(?= (?:for|at) )/gi, "$1 '[REDACTED]'")
+      .replace(/[^\s"'<>()=:,]+@[^\s"'<>()=:,]+/g, '[REDACTED_EMAIL]')
+  );
 }
 
 /** Picks known fields, because database errors also carry `query`, `params` and `detail`. */

@@ -1,6 +1,6 @@
 import { env } from '@common/config/env';
-import { db } from '@common/db';
-import * as schema from '@common/db/schema';
+import { db } from '@common/db/main';
+import * as schema from '@common/db/main/schema';
 import { sendEmail } from '@common/lib/email';
 import { logger, redact } from '@common/lib/logger';
 import ResetPassword from '@emails/reset-password';

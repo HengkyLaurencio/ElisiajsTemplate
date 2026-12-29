@@ -1,14 +1,8 @@
-import { env } from '@common/config/env';
-import { logger } from '@common/lib/logger';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
-import * as schema from './schema';
+import { catalog } from './catalog';
+import { main } from './main';
 
-export const client = postgres(env.DATABASE_URL, {
-  connect_timeout: 5,
-  // The driver prints notices to the console by default.
-  onnotice: ({ code, severity }) => logger.debug({ code, severity }, 'PostgreSQL notice'),
-  connection: { statement_timeout: 15_000 },
-});
+/** Every database of the application. Health, shutdown and migrations loop over this list. */
+export const databases = { main, catalog };
 
-export const db = drizzle(client, { schema });
+export const closeDatabases = () =>
+  Promise.all(Object.values(databases).map((database) => database.close()));

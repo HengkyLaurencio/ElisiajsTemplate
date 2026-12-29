@@ -17,11 +17,32 @@ services:
       timeout: 3s
       retries: 10
 
+  catalog-db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-mysql}
+      MYSQL_DATABASE: catalog
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - catalog-db-data:/var/lib/mysql
+    healthcheck:
+      # Over TCP: the temporary server that initializes the image answers only on its socket.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   migrate:
     build: .
     command: ["bun", "dist/scripts/migrate.js"]
     environment: &environment
       DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/app
+      # Without TLS, which is acceptable only inside this private network.
+      CATALOG_DATABASE_URL: mysql://root:${MYSQL_PASSWORD:-mysql}@catalog-db:3306/catalog?allowPublicKeyRetrieval=true
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+      CATALOG_DATABASE_POOL_MAX: ${CATALOG_DATABASE_POOL_MAX:-10}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
       BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
@@ -29,11 +50,14 @@ services:
       REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
       ENABLE_DOCS: ${ENABLE_DOCS:-false}
+      SHUTDOWN_DELAY_MS: ${SHUTDOWN_DELAY_MS:-}
       MAX_BODY_BYTES: ${MAX_BODY_BYTES:-1048576}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       EMAIL_FROM: ${EMAIL_FROM:-}
     depends_on:
       db:
+        condition: service_healthy
+      catalog-db:
         condition: service_healthy
 
   app:
@@ -46,8 +70,11 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      catalog-db:
+        condition: service_healthy
       migrate:
         condition: service_completed_successfully
 
 volumes:
   db-data:
+  catalog-db-data:

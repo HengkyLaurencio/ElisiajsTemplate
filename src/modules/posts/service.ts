@@ -1,5 +1,5 @@
-import { db } from '@common/db';
-import { posts } from '@common/db/schema';
+import { db } from '@common/db/main';
+import { posts } from '@common/db/main/schema';
 import { desc, eq } from 'drizzle-orm';
 import { status } from 'elysia';
 import type { PostModel } from './model';

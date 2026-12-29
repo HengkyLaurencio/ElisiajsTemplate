@@ -8,6 +8,7 @@ import { openapi } from '@elysia/openapi';
 import { authModule } from '@modules/auth';
 import { healthModule } from '@modules/health';
 import { postsModule } from '@modules/posts';
+import { productsModule } from '@modules/products';
 import { Elysia } from 'elysia';
 
 export const createApp = (limits = { global: 100, auth: 10 }) =>
@@ -28,4 +29,5 @@ export const createApp = (limits = { global: 100, auth: 10 }) =>
     )
     .use(healthModule)
     .use(authModule)
-    .use(postsModule);
+    .use(postsModule)
+    .use(productsModule);

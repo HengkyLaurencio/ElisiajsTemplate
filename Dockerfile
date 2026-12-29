@@ -15,5 +15,5 @@ COPY drizzle ./drizzle
 USER bun
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s \
-  CMD ["bun", "-e", "const r = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/health`); process.exit(r.ok ? 0 : 1)"]
+  CMD ["bun", "-e", "const r = await fetch(`http://127.0.0.1:${process.env.PORT || 3000}/health/live`); process.exit(r.ok ? 0 : 1)"]
 CMD ["bun", "dist/index.js"]

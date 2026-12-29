@@ -1,10 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { parseEnv } from '@common/config/env';
-import { db } from '@common/db';
+import { db as catalogDb } from '@common/db/catalog';
+import { products } from '@common/db/catalog/schema';
+import { db } from '@common/db/main';
 import { redact, serializeError } from '@common/lib/logger';
 import { safePath } from '@common/plugins/request-logger';
 import { clientIp } from '@common/utils/client-ip';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 describe('clientIp', () => {
   const server = { requestIP: () => ({ address: '10.0.0.1' }) };
@@ -39,6 +41,23 @@ describe('log redaction', () => {
     for (const leak of ['token-abc', 'token-def', 'victim']) expect(logged).not.toContain(leak);
   });
 
+  test('removes the value MySQL quotes in a duplicate key error', async () => {
+    const id = "it's' for key 'secret";
+    const insert = () =>
+      catalogDb.insert(products).values({ id, name: 'a', priceCents: 1, ownerId: 'b' });
+    await insert();
+    const error = await insert().then(
+      () => undefined,
+      (err: unknown) => err,
+    );
+    await catalogDb.delete(products).where(eq(products.id, id));
+
+    const logged = JSON.stringify(serializeError(error));
+    expect(logged).toContain("Duplicate entry '[REDACTED]' for key 'products.PRIMARY'");
+    expect(logged).not.toContain('secret');
+    expect(logged).not.toContain("it's");
+  });
+
   test('removes email addresses', () => {
     expect(redact('Sign-up attempt for existing email: a.b+c@example.com')).toBe(
       'Sign-up attempt for existing email: [REDACTED_EMAIL]',
@@ -56,6 +75,7 @@ describe('log redaction', () => {
 describe('parseEnv', () => {
   const valid = {
     DATABASE_URL: 'postgres://localhost/app',
+    CATALOG_DATABASE_URL: 'mysql://localhost/catalog',
     BETTER_AUTH_SECRET: 'x'.repeat(32),
   };
 
@@ -76,6 +96,7 @@ describe('parseEnv', () => {
     ['BETTER_AUTH_SECRET', 'too-short'],
     ['BETTER_AUTH_SECRET', ''],
     ['CORS_ORIGIN', '*'],
+    ['CATALOG_DATABASE_URL', 'postgres://localhost/catalog'],
     ['PORT', 'abc'],
     ['TRUST_PROXY', 'maybe'],
   ])('rejects %s=%p by name, without printing the value', (name, value) => {
