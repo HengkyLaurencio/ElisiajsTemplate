@@ -22,6 +22,7 @@ export const createApp = (limits = { global: 100, auth: 10 }) =>
       openapi({
         enabled: env.ENABLE_DOCS,
         path: '/docs',
+        scalar: { showDeveloperTools: 'never' },
         documentation: { info: { title: 'ElysiaJS Template API', version: '0.1.0' } },
       }),
     )
