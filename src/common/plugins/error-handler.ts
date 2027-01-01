@@ -1,5 +1,6 @@
 import { logger } from '@common/lib/logger';
 import { requestId } from '@common/plugins/request-logger';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { Elysia, t, type ValidationError } from 'elysia';
 
 /** Every error uses this shape. Better Auth already answers with the same `code` and `message`. */
@@ -18,6 +19,27 @@ function fieldName(path: string, error: Pick<ValidationError, 'type' | 'validato
   if (error.type !== 'property') return error.type;
   return 'title' in error.validator ? String(error.validator.title) : 'request';
 }
+
+// The database could not be reached, or did not answer in time.
+const UNAVAILABLE = new Set([
+  'ECONNREFUSED',
+  'ECONNRESET',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EPIPE',
+  'ETIMEDOUT',
+  'CONNECT_TIMEOUT',
+  'CONNECTION_CLOSED',
+  'CONNECTION_DESTROYED',
+  'QUERY_TIMEOUT',
+  'PROTOCOL_CONNECTION_LOST',
+]);
+
+const isDatabaseUnavailable = (error: unknown) =>
+  error instanceof DrizzleQueryError &&
+  error.cause !== undefined &&
+  'code' in error.cause &&
+  UNAVAILABLE.has(String(error.cause.code));
 
 export const errorHandler = new Elysia({ name: 'error-handler' }).onError(
   { as: 'global' },
@@ -54,6 +76,9 @@ export const errorHandler = new Elysia({ name: 'error-handler' }).onError(
       );
     } else {
       logger.error({ requestId: requestId(request), err: error }, 'Unhandled error');
+    }
+    if (isDatabaseUnavailable(error)) {
+      return status(503, { code: 'DATABASE_UNAVAILABLE', message: 'Database unavailable' });
     }
     return status(500, { code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' });
   },

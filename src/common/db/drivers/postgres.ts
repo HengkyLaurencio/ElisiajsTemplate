@@ -12,7 +12,11 @@ export function connectPostgres<Schema extends Record<string, unknown>>(options:
     connect_timeout: 5,
     // The driver prints notices to the console by default.
     onnotice: ({ code, severity }) => logger.debug({ code, severity }, 'PostgreSQL notice'),
-    connection: { statement_timeout: 15_000 },
+    connection: { statement_timeout: 10_000 },
+    // For a server that went silent and cannot enforce statement_timeout. The connection is closed
+    // when the cancel request gets no answer either.
+    query_timeout: 12,
+    cancel_timeout: 2,
   });
 
   return {

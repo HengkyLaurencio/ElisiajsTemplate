@@ -47,13 +47,22 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
   input.ENABLE_DOCS ??= input.NODE_ENV !== 'production';
   input.SHUTDOWN_DELAY_MS ??= input.NODE_ENV === 'production' ? 3_000 : 0;
 
+  // The localhost defaults would start, but with insecure cookies and a CORS origin nobody uses.
+  const problems: string[] = [];
+  if (input.NODE_ENV === 'production') {
+    for (const name of ['BETTER_AUTH_URL', 'CORS_ORIGIN']) {
+      if (input[name] === undefined) problems.push(`  ${name}: Required in production`);
+    }
+    if (/^http:\/\/(?!(localhost|127\.0\.0\.1)(:|\/|$))/.test(String(input.BETTER_AUTH_URL))) {
+      problems.push('  BETTER_AUTH_URL: Must use https in production, except on localhost');
+    }
+  }
+
   const value = Value.Convert(schema, Value.Default(schema, Value.Clean(schema, input)));
-  if (Value.Check(schema, value)) return value;
+  if (problems.length === 0 && Value.Check(schema, value)) return value;
 
   // Names and reasons only: the values may be secrets.
-  const problems = [...Value.Errors(schema, value)].map(
-    (e) => `  ${e.path.slice(1)}: ${e.message}`,
-  );
+  for (const e of Value.Errors(schema, value)) problems.push(`  ${e.path.slice(1)}: ${e.message}`);
   throw new Error(`Invalid environment variables:\n${[...new Set(problems)].join('\n')}`);
 }
 

@@ -51,7 +51,8 @@ docker compose exec catalog-db mysql -pmysql -e "create database catalog_test"
 | `/health/live`     | Liveness: 200 while the process answers, whatever the databases do                            |
 | `/docs`            | OpenAPI. Off in production unless `ENABLE_DOCS=true`                                          |
 
-Errors are always `{ code, message, details? }`. The one exception is a body over
+Errors are always `{ code, message, details? }`. A database that cannot be reached, or stays silent
+for about 15 seconds, gives a 503 `DATABASE_UNAVAILABLE`. The one exception is a body over
 `MAX_BODY_BYTES`: Bun rejects it with an empty 413 before the application runs.
 
 ## Structure
@@ -104,7 +105,11 @@ What two databases cannot share:
 - Point the liveness probe at `/health/live` and the load balancer at `/health`. Set
   `SHUTDOWN_DELAY_MS` to the time the load balancer needs to notice a 503, and allow the container
   at least 5 seconds more before it is killed.
-- Set `BETTER_AUTH_URL` to the public https URL, so that cookies are marked `Secure`.
+- Set `BETTER_AUTH_URL` to the public https URL and `CORS_ORIGIN` to the origins of your clients. In
+  production the application refuses to start without them.
+- Replace every password of `.env.example`. Compose sets them only when it creates the volumes, and
+  the application uses the `app` user, not the superuser.
+- Connect to a remote PostgreSQL with `?sslmode=verify-full`. `require` does not check the certificate.
 - Set `TRUST_PROXY=true` only behind a proxy that appends to `X-Forwarded-For`. Without it, all
   clients behind a proxy share one rate limit. With it but no proxy, clients can forge their IP.
 - Rate limits (100/min overall, 10/min for `/api/auth`) are counted per process. With several

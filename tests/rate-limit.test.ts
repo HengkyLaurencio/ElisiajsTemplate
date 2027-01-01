@@ -35,6 +35,7 @@ describe('rate limiter', () => {
     await fetch(`${base}/health`);
     await fetch(`${base}/nope`);
     expect((await fetch(`${base}/api/v1/posts`)).status).toBe(429);
+    expect((await fetch(`${base}/health/live`)).status).toBe(200);
   });
 
   test('a forged X-Forwarded-For does not open a new window', async () => {

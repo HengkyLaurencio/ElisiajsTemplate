@@ -9,7 +9,7 @@ type Options = {
   name: string;
   /** Requests allowed per client IP per minute. */
   max: number;
-  /** Only this path and everything below it. Omit to cover every route. */
+  /** Only this path and everything below it. Omit to cover every route except /health/live. */
   prefix?: string;
 };
 
@@ -24,8 +24,10 @@ export const rateLimiter = ({ name, max, prefix }: Options) => {
   return new Elysia({ name: `rate-limiter:${name}` }).onRequest(
     ({ request, server, set, status }) => {
       // onRequest runs for the whole application no matter where the plugin is mounted.
+      const { pathname } = new URL(request.url);
+      // A limited liveness probe would get a healthy process restarted.
+      if (pathname === '/health/live') return;
       if (prefix) {
-        const { pathname } = new URL(request.url);
         if (pathname !== prefix && !pathname.startsWith(`${prefix}/`)) return;
       }
 

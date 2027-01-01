@@ -81,10 +81,28 @@ describe('parseEnv', () => {
 
   test('applies defaults, and turns the docs off in production', () => {
     expect(parseEnv(valid)).toMatchObject({ PORT: 3000, ENABLE_DOCS: true, TRUST_PROXY: false });
-    expect(parseEnv({ ...valid, NODE_ENV: 'production' }).ENABLE_DOCS).toBe(false);
-    expect(parseEnv({ ...valid, NODE_ENV: 'production', ENABLE_DOCS: 'true' }).ENABLE_DOCS).toBe(
-      true,
-    );
+    const production = {
+      ...valid,
+      NODE_ENV: 'production',
+      BETTER_AUTH_URL: 'https://api.com',
+      CORS_ORIGIN: 'https://a.com',
+    };
+    expect(parseEnv(production).ENABLE_DOCS).toBe(false);
+    expect(parseEnv({ ...production, ENABLE_DOCS: 'true' }).ENABLE_DOCS).toBe(true);
+  });
+
+  test('production requires its public URL over https and its CORS origin', () => {
+    const production = { ...valid, NODE_ENV: 'production' };
+    const CORS_ORIGIN = 'https://a.com';
+    expect(() => parseEnv(production)).toThrow(/BETTER_AUTH_URL[\s\S]*CORS_ORIGIN/);
+    for (const BETTER_AUTH_URL of ['http://api.com', 'http://localhost.evil.com']) {
+      expect(() => parseEnv({ ...production, CORS_ORIGIN, BETTER_AUTH_URL })).toThrow('https');
+    }
+    for (const BETTER_AUTH_URL of ['https://api.com', 'http://localhost:3000']) {
+      expect(parseEnv({ ...production, CORS_ORIGIN, BETTER_AUTH_URL })).toMatchObject({
+        BETTER_AUTH_URL,
+      });
+    }
   });
 
   test('converts strings and splits origins', () => {

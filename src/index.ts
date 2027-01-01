@@ -4,7 +4,7 @@ import { logger } from '@common/lib/logger';
 import { startDraining } from '@modules/health';
 import { createApp } from './app';
 
-// Added to SHUTDOWN_DELAY_MS. Docker kills the process 10 seconds after SIGTERM by default.
+// Added to SHUTDOWN_DELAY_MS. The container's stop grace period must be longer than both.
 const SHUTDOWN_TIMEOUT_MS = 5_000;
 
 const app = createApp().listen(env.PORT);

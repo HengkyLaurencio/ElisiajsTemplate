@@ -45,6 +45,12 @@ jobs:
     runs-on: ubuntu-latest
     env:
       BETTER_AUTH_SECRET: ci-only-secret-ci-only-secret-ci-only
+      BETTER_AUTH_URL: http://localhost:3000
+      CORS_ORIGIN: http://localhost:5173
+      POSTGRES_PASSWORD: ci-only
+      POSTGRES_APP_PASSWORD: ci-only
+      MYSQL_ROOT_PASSWORD: ci-only
+      MYSQL_PASSWORD: ci-only
     steps:
       - uses: actions/checkout@v4
       - run: docker compose up --build --detach --wait app

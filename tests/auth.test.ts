@@ -1,6 +1,7 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { db } from '@common/db/main';
 import { verification } from '@common/db/main/schema';
+import { auth } from '@common/lib/auth';
 import { eq } from 'drizzle-orm';
 import { cookieOf, ORIGIN, PASSWORD, request, signUp } from './helpers';
 
@@ -27,6 +28,20 @@ describe('auth', () => {
 
     expect((await request('/api/auth/sign-out', { method: 'POST', cookie })).status).toBe(200);
     expect(await (await request('/api/auth/get-session', { cookie })).json()).toBeNull();
+  });
+
+  test('a failed session lookup answers 503, not 401', async () => {
+    const lookup = spyOn(auth.api, 'getSession').mockRejectedValue(new Error('down'));
+    try {
+      const response = await request('/api/v1/posts', {
+        method: 'POST',
+        body: { title: 'a', content: 'b' },
+      });
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ code: 'DATABASE_UNAVAILABLE' });
+    } finally {
+      lookup.mockRestore();
+    }
   });
 
   test('rejects a wrong password with the shared error shape', async () => {

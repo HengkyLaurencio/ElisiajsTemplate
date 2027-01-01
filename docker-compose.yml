@@ -4,15 +4,18 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: app
+      APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       # Since version 18 the image keeps its data in a subdirectory of this path.
       - db-data:/var/lib/postgresql
+      - ./docker/postgres-app-role.sh:/docker-entrypoint-initdb.d/app-role.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      # Over TCP: the temporary server that initializes the image answers only on its socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d app"]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -21,14 +24,16 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-mysql}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      # Has every right on MYSQL_DATABASE, and none elsewhere.
+      MYSQL_USER: app
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
       MYSQL_DATABASE: catalog
     ports:
       - "127.0.0.1:3306:3306"
     volumes:
       - catalog-db-data:/var/lib/mysql
     healthcheck:
-      # Over TCP: the temporary server that initializes the image answers only on its socket.
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -p$$MYSQL_ROOT_PASSWORD"]
       interval: 5s
       timeout: 3s
@@ -38,14 +43,14 @@ services:
     build: .
     command: ["bun", "dist/scripts/migrate.js"]
     environment: &environment
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-postgres}@db:5432/app
+      DATABASE_URL: postgres://app:${POSTGRES_APP_PASSWORD}@db:5432/app
       # Without TLS, which is acceptable only inside this private network.
-      CATALOG_DATABASE_URL: mysql://root:${MYSQL_PASSWORD:-mysql}@catalog-db:3306/catalog?allowPublicKeyRetrieval=true
+      CATALOG_DATABASE_URL: mysql://app:${MYSQL_PASSWORD}@catalog-db:3306/catalog?allowPublicKeyRetrieval=true
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       CATALOG_DATABASE_POOL_MAX: ${CATALOG_DATABASE_POOL_MAX:-10}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:3000}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5173}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL in .env}
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in .env}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       TRUST_PROXY: ${TRUST_PROXY:-false}
@@ -63,6 +68,8 @@ services:
   app:
     build: .
     init: true
+    # Longer than SHUTDOWN_DELAY_MS plus 5 seconds. The default differs between Docker installs.
+    stop_grace_period: 15s
     restart: unless-stopped
     environment: *environment
     ports:
